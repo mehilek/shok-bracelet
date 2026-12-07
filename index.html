@@ -113,6 +113,7 @@ input[type=date]{width:100%;font-size:20px;background:var(--card2);color:var(--t
       <button class="btn ghost" id="btnTime">Время</button>
       <button class="btn ghost" id="btnAbout">Об устройстве</button>
     </div>
+    <button class="btn ghost block" id="btnShowAll" style="margin-top:14px">Браслета нет в списке? Показать все устройства</button>
     <p class="note hidden" id="noBle">
       Этот браузер не умеет работать с Bluetooth. Откройте страницу в <b>Chrome</b> или <b>Яндекс.Браузере</b>
       на Android, Mac или Windows. На iPhone используйте приложение <b>Bluefy</b> из App Store.
@@ -281,13 +282,20 @@ const OLD = {
 /* ================= Транспорт BLE ================= */
 class BleLink {
   constructor(onData, onDisconnect){ this.onData = onData; this.onDisconnect = onDisconnect; this.queue = Promise.resolve(); }
-  async connect(){
-    this.device = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true, optionalServices: [UUID.m1.svc, UUID.old.svc] });
+  async connect(showAll){
+    // По умолчанию в списке только браслеты: имя S1/M1 или сервис Joemi в рекламе.
+    // showAll — запасной вариант: показать все Bluetooth-устройства рядом.
+    const optionalServices = [UUID.m1.svc, UUID.old.svc];
+    this.device = await navigator.bluetooth.requestDevice(showAll
+      ? { acceptAllDevices: true, optionalServices }
+      : { filters: [{ namePrefix: 'S1' }, { namePrefix: 'M1' }, { services: [UUID.old.svc] }, { services: [UUID.m1.svc] }],
+          optionalServices });
     this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
     const server = await this.device.gatt.connect();
-    let proto = this.device.name && this.device.name.startsWith('M1') ? 'm1' : null, svc = null;
-    for (const p of proto ? [proto] : ['m1','old']){
+    const nm = this.device.name || '';
+    let proto = null, svc = null;
+    const order = nm.startsWith('M1') ? ['m1','old'] : ['old','m1']; // S1 и прочие — старый протокол
+    for (const p of order){
       try { svc = await server.getPrimaryService(UUID[p].svc); proto = p; break; } catch (e) {}
     }
     if (!svc) throw new Error('У устройства нет сервиса браслета Joemi');
@@ -384,17 +392,18 @@ function onDataM1(u8){
 }
 function concat(a, b){ const r = new Uint8Array(a.length + b.length); r.set(a); r.set(b, a.length); return r; }
 
-async function connect(){
+async function connect(showAll){
   if (S.link){ S.link.disconnect(); return; }
+  showAll = showAll === true;
   const demo = new URLSearchParams(location.search).has('demo');
   if (!demo && !navigator.bluetooth){ $('noBle').classList.remove('hidden'); toast('Bluetooth недоступен в этом браузере'); return; }
   const link = demo ? new DemoLink(onData, onDisconnect) : new BleLink(onData, onDisconnect);
   setStatus('busy', 'Подключение…'); $('btnConnect').disabled = true;
   try {
-    const info = await link.connect();
+    const info = await link.connect(showAll);
     S.link = link; S.proto = info.proto; S.info = { name: info.name };
     $('devName').textContent = info.name;
-    $('tools').classList.remove('hidden');
+    $('tools').classList.remove('hidden'); $('btnShowAll').classList.add('hidden');
     $('btnConnect').textContent = 'Отключить'; setStatus('on', 'Подключено');
     await initDevice();
     $('btnAdd').disabled = false;
@@ -402,6 +411,7 @@ async function connect(){
     console.error(e); if (S.link !== link) { try { link.disconnect(); } catch (_) {} }
     setStatus('', 'Не подключено');
     if (e.name !== 'NotFoundError') toast('Ошибка: ' + (e.message || e));
+    else if (!showAll) $('btnShowAll').classList.remove('hidden');
   } finally { $('btnConnect').disabled = false; }
 }
 
@@ -428,7 +438,7 @@ function onDisconnect(){
   S.link = null; S.proto = null; S.alarms = []; S.rx = null;
   setStatus('', 'Не подключено'); $('devName').textContent = 'Браслет не подключён';
   $('btnConnect').textContent = 'Подключить'; $('btnAdd').disabled = true;
-  $('meta').classList.add('hidden'); $('tools').classList.add('hidden');
+  $('meta').classList.add('hidden'); $('tools').classList.add('hidden'); $('btnShowAll').classList.remove('hidden');
   ['overlay','timeOverlay','aboutOverlay'].forEach(id => $(id).classList.remove('show'));
   render(); renderAbout();
 }
@@ -536,7 +546,8 @@ function del(){
   closeSheet(); render(); pushAlarms();
 }
 
-$('btnConnect').onclick = connect;
+$('btnConnect').onclick = () => connect(false);
+$('btnShowAll').onclick = () => connect(true);
 $('btnAdd').onclick = () => openSheet(-1);
 $('btnCancel').onclick = closeSheet;
 $('btnSave').onclick = save;
