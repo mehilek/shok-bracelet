@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>Браслет-будильник</title>
+<style>
+:root{
+  --bg:#0e1116; --card:#171b22; --card2:#1e232c; --line:#2a303b;
+  --text:#e8ebf0; --muted:#8a93a3; --accent:#4f8cff; --accent2:#2f6be0;
+  --danger:#ff5a5f; --ok:#35c47c; --warn:#f2b347;
+  --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:16px 16px 120px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 16px}
+h1{font-size:22px;margin:0;font-weight:700}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:600;
+  background:var(--accent);color:#fff;cursor:pointer;min-height:44px}
+.btn:active{background:var(--accent2)}
+.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid #4a2a2e}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:8px}
+.dot.on{background:var(--ok)} .dot.busy{background:var(--warn)}
+.status{display:flex;align-items:center;font-weight:600}
+.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px}
+.meta b{color:var(--text);font-weight:600}
+.alarm{display:flex;align-items:center;gap:12px;cursor:pointer}
+.alarm .t{font-size:38px;font-weight:300;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.alarm .info{flex:1;min-width:0}
+.alarm .d{color:var(--muted);font-size:13px;margin-top:2px}
+.alarm.off .t,.alarm.off .d{opacity:.45}
+.switch{position:relative;width:52px;height:32px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch span{position:absolute;inset:0;background:#3a404c;border-radius:32px;transition:.2s}
+.switch span:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+span{background:var(--ok)}
+.switch input:checked+span:before{transform:translateX(20px)}
+.empty{text-align:center;color:var(--muted);padding:28px 8px}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));
+  width:min(488px,calc(100% - 32px));box-shadow:0 8px 24px rgba(0,0,0,.4)}
+/* sheet */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.overlay.show{display:flex}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));
+  max-height:92vh;overflow:auto;border:1px solid var(--line);border-bottom:0}
+.sheet h2{margin:0 0 16px;font-size:18px}
+.field{margin-bottom:18px}
+.field label.l{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}
+input[type=time]{width:100%;font-size:40px;font-weight:300;background:var(--card2);color:var(--text);
+  border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;color-scheme:dark}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.days button{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);
+  border-radius:10px;padding:10px 0;font:inherit;font-size:14px;cursor:pointer}
+.days button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.quick{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.chip{appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:20px;
+  padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.seg button{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:10px;
+  padding:10px 0;font:inherit;cursor:pointer}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=range]{width:100%;accent-color:var(--accent);height:32px}
+.lvl{font-weight:700;font-size:18px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#2b313c;color:#fff;padding:10px 16px;
+  border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast.show{opacity:1}
+.note{color:var(--muted);font-size:13px}
+.note a{color:var(--accent)}
+details{margin-top:8px}
+summary{color:var(--muted);font-size:13px;cursor:pointer}
+pre.log{background:#0a0c10;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;
+  max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:#9fb0c8}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tools .btn{padding:12px 8px;font-size:15px;white-space:nowrap}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.kv:last-of-type{border-bottom:0}
+.kv span{color:var(--muted)}
+.kv b{font-weight:600;text-align:right;word-break:break-all;font-variant-numeric:tabular-nums}
+.kv b.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px}
+.clock{text-align:center;color:var(--muted);font-size:13px;margin:-6px 0 16px}
+.clock b{color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}
+input[type=date]{width:100%;font-size:20px;background:var(--card2);color:var(--text);border:1px solid var(--line);
+  border-radius:12px;padding:12px;color-scheme:dark;text-align:center}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Будильник</h1>
+      <div class="sub" id="devName">Браслет не подключён</div>
+    </div>
+    <button class="btn ghost" id="btnConnect">Подключить</button>
+  </header>
+
+  <div class="card" id="statusCard">
+    <div class="row">
+      <div class="status"><span class="dot" id="dot"></span><span id="statusText">Не подключено</span></div>
+      <span class="sub hidden" id="meta">Заряд: <b id="mBattery">—</b></span>
+    </div>
+    <div class="tools hidden" id="tools">
+      <button class="btn ghost" id="btnTime">Время</button>
+      <button class="btn ghost" id="btnAbout">Об устройстве</button>
+    </div>
+    <p class="note hidden" id="noBle">
+      Этот браузер не умеет работать с Bluetooth. Откройте страницу в <b>Chrome</b> или <b>Яндекс.Браузере</b>
+      на Android, Mac или Windows. На iPhone используйте приложение <b>Bluefy</b> из App Store.
+    </p>
+  </div>
+
+  <div id="list"></div>
+
+  <details>
+    <summary>Журнал обмена с браслетом</summary>
+    <pre class="log" id="log"></pre>
+  </details>
+</div>
+
+<button class="btn fab" id="btnAdd" disabled>+ Добавить будильник</button>
+
+<div class="overlay" id="overlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2 id="sheetTitle">Новый будильник</h2>
+    <div class="field">
+      <label class="l" for="fTime">Время</label>
+      <input type="time" id="fTime" value="07:00">
+    </div>
+    <div class="field" id="daysField">
+      <label class="l">Повтор</label>
+      <div class="days" id="fDays"></div>
+      <div class="quick">
+        <button class="chip" data-q="work">Будни</button>
+        <button class="chip" data-q="all">Каждый день</button>
+        <button class="chip" data-q="none">Один раз</button>
+      </div>
+    </div>
+    <div class="field">
+      <label class="l" for="fLevel">Сила разряда: <span class="lvl" id="fLevelV">1</span> <span id="fLevelHint" class="note"></span></label>
+      <input type="range" id="fLevel" min="0" max="10" step="1" value="1">
+    </div>
+    <div class="field">
+      <label class="l">Длительность</label>
+      <div class="seg" id="fDur"></div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="btnCancel">Отмена</button>
+      <button class="btn" id="btnSave">Сохранить</button>
+    </div>
+    <button class="btn danger block hidden" id="btnDelete" style="margin-top:10px">Удалить будильник</button>
+  </div>
+</div>
+
+<div class="overlay" id="timeOverlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2>Время на браслете</h2>
+    <div class="clock">Сейчас на телефоне: <b id="phoneNow">—</b></div>
+    <div class="field">
+      <label class="l" for="tDate">Дата</label>
+      <input type="date" id="tDate">
+    </div>
+    <div class="field">
+      <label class="l" for="tTime">Время</label>
+      <input type="time" id="tTime" step="1">
+    </div>
+    <button class="btn ghost block" id="btnTimeNow" style="margin-bottom:10px">Взять время телефона</button>
+    <div class="actions">
+      <button class="btn ghost" id="btnTimeCancel">Отмена</button>
+      <button class="btn" id="btnTimeSet">Установить</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="aboutOverlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2>Об устройстве</h2>
+    <div id="aboutList"></div>
+    <div class="actions" style="margin-top:16px">
+      <button class="btn ghost" id="btnAboutRefresh">Обновить</button>
+      <button class="btn" id="btnAboutClose">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ================= Протокол ================= */
+const UUID = {
+  m1:  { svc:'000001ff-3c17-d293-8e48-14fe2e4da212', write:'0000ff02-0000-1000-8000-00805f9b34fb', notify:'0000ff03-0000-1000-8000-00805f9b34fb' },
+  old: { svc:'000055ff-0000-1000-8000-00805f9b34fb', write:'000033f1-0000-1000-8000-00805f9b34fb', notify:'000033f2-0000-1000-8000-00805f9b34fb' },
+};
+const DURATIONS = [30, 60, 120, 180];
+const DAY_NAMES = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+// бит флага для Пн..Вс (бит 7 = включён)
+const DAY_BITS = [1, 2, 3, 4, 5, 6, 0];
+
+function crc16(bytes){ // CRC-16/CCITT, init 0xFFFF (как в оригинале)
+  let c = 0xFFFF;
+  for (const b of bytes){
+    c = ((c >> 8) | (c << 8)) & 0xFFFF;
+    c ^= b;
+    c ^= (c & 0xFF) >> 4;
+    c ^= (c << 12) & 0xFFFF;
+    c ^= ((c & 0xFF) << 5) & 0xFFFF;
+  }
+  return c;
+}
+function withCrc(arr){ const c = crc16(arr); return Uint8Array.from([...arr, c & 0xFF, c >> 8]); }
+function hex(u8){ return Array.from(u8, b => b.toString(16).padStart(2,'0')).join(' '); }
+
+const M1 = {
+  handshake: () => Uint8Array.from([0x03,0x04,0x05,0x00,0x06]),
+  frame(func, data){ const dl = data.length, l = 5 + dl;
+    return withCrc([0xAA,0x83,l&0xFF,l>>8,0x01,func&0xFF,func>>8,dl&0xFF,dl>>8,...data]); },
+  time(d = new Date()){ const y = d.getFullYear();
+    return M1.frame(0, [y&0xFF, y>>8, d.getMonth()+1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]); },
+  language: (code) => M1.frame(9, [code]),
+  deviceInfo: () => withCrc([0xAA,0x82,0x00,0x00]),
+  readAlarms: () => withCrc([0xAA,0x84,0x03,0x00,0x01,0x05,0x00]),
+  writeAlarms(alarms){
+    const data = [alarms.length];
+    alarms.forEach((a, i) => data.push(a.raw0 ?? 7, i, flagsOf(a), a.hour, a.minute, a.level, a.duration, a.raw7 ?? 0));
+    return M1.frame(5, data);
+  },
+  parseInfo(u8){ // ответ AA 02 на запрос AA 82
+    const h2 = b => b.toString(16);
+    return {
+      productId: u8[4], projectId: u8[5],
+      mac: Array.from(u8.slice(6, 12)).reverse().map(b => b.toString(16).padStart(2,'0').toUpperCase()).join(':'),
+      battery: u8[12],
+      hw: u8[43] + '.' + u8[44],
+      fw: h2(u8[45]) + '.' + h2(u8[46]),
+      gallery: h2(u8[47]) + '.' + h2(u8[48]),
+      font: h2(u8[49]) + '.' + h2(u8[50]),
+    };
+  },
+  parseAlarms(u8){ // AA 04 len len 01 05 00 dlen dlen count [8*n] crc crc
+    const n = u8[9], out = [];
+    for (let i = 0; i < n; i++){
+      const o = 10 + i*8; if (o + 8 > u8.length - 2) break;
+      const f = u8[o+2];
+      out.push({ raw0:u8[o], enabled: !!(f & 0x80), days: DAY_BITS.map(b => !!(f & (1<<b))),
+        hour:u8[o+3], minute:u8[o+4], level:u8[o+5], duration:u8[o+6], raw7:u8[o+7] });
+    }
+    return out;
+  },
+};
+function flagsOf(a){ let f = a.enabled ? 0x80 : 0; a.days.forEach((on,i) => { if (on) f |= 1 << DAY_BITS[i]; }); return f; }
+
+const OLD = {
+  time(d = new Date()){ const y = d.getFullYear();
+    return Uint8Array.from([0xA3, y>>8, y&0xFF, d.getMonth()+1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]); },
+  info: () => Uint8Array.from([0xA1]), // ответ: A1 + версия строкой ASCII
+  read1: () => Uint8Array.from([0xA5,0x04]),
+  read2: () => Uint8Array.from([0xA5,0x06]),
+  rec: a => [a.hour, a.minute, (a.enabled ? a.duration : 0) >> 8, (a.enabled ? a.duration : 0) & 0xFF, a.level],
+  write1: slots => Uint8Array.from([0xA5,0x03, ...slots.slice(0,3).flatMap(OLD.rec)]),
+  write2: slots => Uint8Array.from([0xA5,0x05, ...slots.slice(3,5).flatMap(OLD.rec)]),
+  parse(u8){ const out = [];
+    for (let o = 2; o + 5 <= u8.length; o += 5){
+      const dur = (u8[o+2] << 8) | u8[o+3];
+      out.push({ hour:u8[o], minute:u8[o+1], duration: dur || 30, enabled: dur > 0, level:u8[o+4] || 1, days:[false,false,false,false,false,false,false] });
+    }
+    return out;
+  },
+  empty: () => ({ hour:0, minute:0, duration:30, enabled:false, level:1, days:[false,false,false,false,false,false,false], empty:true }),
+};
+
+/* ================= Транспорт BLE ================= */
+class BleLink {
+  constructor(onData, onDisconnect){ this.onData = onData; this.onDisconnect = onDisconnect; this.queue = Promise.resolve(); }
+  async connect(){
+    this.device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true, optionalServices: [UUID.m1.svc, UUID.old.svc] });
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+    const server = await this.device.gatt.connect();
+    let proto = this.device.name && this.device.name.startsWith('M1') ? 'm1' : null, svc = null;
+    for (const p of proto ? [proto] : ['m1','old']){
+      try { svc = await server.getPrimaryService(UUID[p].svc); proto = p; break; } catch (e) {}
+    }
+    if (!svc) throw new Error('У устройства нет сервиса браслета Joemi');
+    this.proto = proto;
+    this.wch = await svc.getCharacteristic(UUID[proto].write);
+    const nch = await svc.getCharacteristic(UUID[proto].notify);
+    nch.addEventListener('characteristicvaluechanged', e => this.onData(new Uint8Array(e.target.value.buffer)));
+    await nch.startNotifications();
+    return { name: this.device.name || 'Браслет', proto };
+  }
+  send(u8){
+    this.queue = this.queue.then(async () => {
+      log('→ ' + hex(u8));
+      const p = this.wch.properties;
+      if (p.write && this.wch.writeValueWithResponse) await this.wch.writeValueWithResponse(u8);
+      else if (this.wch.writeValueWithoutResponse) await this.wch.writeValueWithoutResponse(u8);
+      else await this.wch.writeValue(u8);
+      await sleep(60);
+    });
+    return this.queue;
+  }
+  disconnect(){ try { this.device && this.device.gatt.disconnect(); } catch (e) {} }
+}
+
+/* Демо: имитация браслета M1, чтобы посмотреть интерфейс без устройства (?demo) */
+class DemoLink {
+  constructor(onData, onDisconnect){ this.onData = onData; this.onDisconnect = onDisconnect;
+    this.alarms = [7,0,0x80|0b0111110,7,0,3,30,0, 7,1,0b1000001,9,30,1,60,0]; }
+  async connect(){ this.proto = 'm1'; await sleep(300); return { name:'M1-DEMO', proto:'m1' }; }
+  async send(u8){
+    log('→ ' + hex(u8));
+    await sleep(80);
+    const reply = r => { log('← ' + hex(r)); this.onData(r); };
+    if (u8[0] === 0x03 && u8[1] === 0x04){ // список функций, многопакетный ответ
+      const payload = [0, 8,1,5, 35,1,1], c = crc16(payload), L = payload.length;
+      reply(Uint8Array.from([0x03,0x84, L,0,0,0, 0,0, 0,0, c&0xFF,c>>8, L, ...payload]));
+    } else if (u8[0] === 0xAA && u8[1] === 0x82){
+      const r = new Array(53).fill(0); r[0]=0xAA; r[1]=0x02; r[4]=5; r[5]=4;
+      [0x5E,0x4D,0x3C,0x2B,0x1A,0xC0].forEach((b,i) => r[6+i] = b);
+      r[12]=87; r[43]=2; r[44]=1; r[45]=1; r[46]=0x12; r[47]=1; r[48]=3; r[49]=1; r[50]=1; reply(withCrc(r));
+    } else if (u8[0] === 0xAA && u8[1] === 0x83 && u8[5] === 0){
+      this.clock = { y: u8[9] | u8[10] << 8, mo: u8[11], d: u8[12], h: u8[13], mi: u8[14], s: u8[15] };
+    } else if (u8[0] === 0xAA && u8[1] === 0x84){
+      const n = this.alarms.length/8, dl = 1 + this.alarms.length, l = 5 + dl;
+      reply(withCrc([0xAA,0x04,l&0xFF,l>>8,0x01,0x05,0x00,dl&0xFF,dl>>8,n,...this.alarms]));
+    } else if (u8[0] === 0xAA && u8[1] === 0x83 && u8[5] === 5){
+      if (crc16(u8.slice(0,-2)) !== (u8[u8.length-2] | u8[u8.length-1]<<8)) { log('демо: CRC не сошёлся!'); return; }
+      this.alarms = Array.from(u8.slice(10, -2));
+    }
+  }
+  disconnect(){ this.onDisconnect(); }
+}
+
+/* ================= Состояние и логика ================= */
+const S = { link:null, proto:null, alarms:[], maxAlarms:5, oldGroups:1, editing:-1, rx:null, info:{} };
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function log(s){ const el = $('log'); el.textContent = (s + '\n' + el.textContent).slice(0, 20000); }
+let toastT; function toast(s){ const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+function setStatus(kind, text){ $('dot').className = 'dot' + (kind ? ' ' + kind : ''); $('statusText').textContent = text; }
+
+function onData(u8){
+  if (!(S.link instanceof DemoLink)) log('← ' + hex(u8));
+  if (S.proto === 'm1') return onDataM1(u8);
+  if (u8[0] === 0xA1){
+    S.info.version = String.fromCharCode(...u8.slice(1)).replace(/\0+$/, '').trim(); renderAbout(); }
+  else if (u8[0] === 0xA5 && u8[1] === 0x04){ S.alarms = OLD.parse(u8); render(); }
+  else if ((u8[0] === 0xA5 && u8[1] === 0x06) || (u8[0] === 0xA6 && u8[1] === 0x04)){
+    S.oldGroups = 2; S.maxAlarms = 5; S.alarms = S.alarms.slice(0,3).concat(OLD.parse(u8)); render(); }
+}
+
+function onDataM1(u8){
+  // Склейка фрагментов ответа AA 04 (если MTU маленький)
+  if (S.rx){ S.rx = concat(S.rx, u8); if (S.rx.length < S.rxNeed) return; u8 = S.rx; S.rx = null; }
+  else if (u8[0] === 0xAA && u8[1] === 0x04){
+    const need = 4 + (u8[2] | u8[3] << 8) + 2;
+    if (u8.length < need){ S.rx = u8; S.rxNeed = need; return; }
+  }
+  if (u8[0] === 0xAA && u8[1] === 0x04 && u8[5] === 0x05){
+    if (crc16(u8.slice(0,-2)) !== (u8[u8.length-2] | u8[u8.length-1] << 8)) log('внимание: CRC ответа не сошёлся');
+    S.alarms = M1.parseAlarms(u8); render();
+  } else if (u8[0] === 0xAA && u8[1] === 0x02 && u8.length > 46){
+    Object.assign(S.info, M1.parseInfo(u8));
+    $('mBattery').textContent = S.info.battery + '%'; $('meta').classList.remove('hidden');
+    renderAbout();
+  } else if (u8[0] === 0x03 && u8[1] === 0x84 && u8[8] === 0 && u8[9] === 0){
+    // первый пакет списка функций: заголовок 13 байт, затем [skip-len, ...TLV]
+    const p = u8.slice(13); let i = p[0] + 1;
+    while (i + 1 < p.length){ const id = p[i], len = p[i+1];
+      if (id === 8 && len >= 1) S.maxAlarms = p[i+2];
+      i += 2 + len; }
+    S.handshakeDone && S.handshakeDone();
+  }
+}
+function concat(a, b){ const r = new Uint8Array(a.length + b.length); r.set(a); r.set(b, a.length); return r; }
+
+async function connect(){
+  if (S.link){ S.link.disconnect(); return; }
+  const demo = new URLSearchParams(location.search).has('demo');
+  if (!demo && !navigator.bluetooth){ $('noBle').classList.remove('hidden'); toast('Bluetooth недоступен в этом браузере'); return; }
+  const link = demo ? new DemoLink(onData, onDisconnect) : new BleLink(onData, onDisconnect);
+  setStatus('busy', 'Подключение…'); $('btnConnect').disabled = true;
+  try {
+    const info = await link.connect();
+    S.link = link; S.proto = info.proto; S.info = { name: info.name };
+    $('devName').textContent = info.name;
+    $('tools').classList.remove('hidden');
+    $('btnConnect').textContent = 'Отключить'; setStatus('on', 'Подключено');
+    await initDevice();
+    $('btnAdd').disabled = false;
+  } catch (e){
+    console.error(e); if (S.link !== link) { try { link.disconnect(); } catch (_) {} }
+    setStatus('', 'Не подключено');
+    if (e.name !== 'NotFoundError') toast('Ошибка: ' + (e.message || e));
+  } finally { $('btnConnect').disabled = false; }
+}
+
+async function initDevice(){
+  const L = S.link;
+  if (S.proto === 'm1'){
+    const hs = new Promise(r => { S.handshakeDone = r; setTimeout(r, 1500); });
+    await L.send(M1.handshake());
+    await hs; S.handshakeDone = null;
+    await L.send(M1.time());
+    await L.send(M1.language(0)); // русского в прошивке нет — ставим английский вместо китайского
+    await L.send(M1.deviceInfo());
+    await L.send(M1.readAlarms());
+  } else {
+    await L.send(OLD.time());
+    await L.send(OLD.info());
+    await L.send(OLD.read1());
+    await sleep(200);
+    await L.send(OLD.read2());
+  }
+}
+
+function onDisconnect(){
+  S.link = null; S.proto = null; S.alarms = []; S.rx = null;
+  setStatus('', 'Не подключено'); $('devName').textContent = 'Браслет не подключён';
+  $('btnConnect').textContent = 'Подключить'; $('btnAdd').disabled = true;
+  $('meta').classList.add('hidden'); $('tools').classList.add('hidden');
+  ['overlay','timeOverlay','aboutOverlay'].forEach(id => $(id).classList.remove('show'));
+  render(); renderAbout();
+}
+
+async function pushAlarms(){
+  try {
+    if (S.proto === 'm1'){
+      const list = S.alarms.filter(a => !a.empty);
+      await S.link.send(M1.writeAlarms(list));
+      await sleep(150);
+      await S.link.send(M1.readAlarms());
+    } else {
+      const slots = S.alarms.slice();
+      const total = S.oldGroups === 2 ? 5 : 3;
+      while (slots.length < total) slots.push(OLD.empty());
+      await S.link.send(OLD.write1(slots));
+      if (total === 5) await S.link.send(OLD.write2(slots));
+      S.alarms = slots; render();
+    }
+    toast('Сохранено в браслет');
+  } catch (e){ toast('Не удалось записать: ' + (e.message || e)); }
+}
+
+/* ================= Интерфейс ================= */
+const pad = n => String(n).padStart(2, '0');
+function daysText(a){
+  if (S.proto === 'old') return 'Каждый день';
+  const on = a.days.map((v,i) => v ? i : -1).filter(i => i >= 0);
+  if (on.length === 0) return 'Один раз';
+  if (on.length === 7) return 'Каждый день';
+  if (on.join() === '0,1,2,3,4') return 'По будням';
+  if (on.join() === '5,6') return 'По выходным';
+  return on.map(i => DAY_NAMES[i]).join(', ');
+}
+function durText(s){ return s >= 60 && s % 60 === 0 ? (s/60) + ' мин' : s + ' сек'; }
+
+function render(){
+  const box = $('list'); box.innerHTML = '';
+  if (!S.link){ box.innerHTML = '<div class="card empty">Нажмите «Подключить» и выберите браслет в списке.<br><br>Bluetooth на телефоне должен быть включён, а оригинальное мини-приложение WeChat — закрыто.</div>'; return; }
+  const visible = S.alarms.map((a,i) => [a,i]).filter(([a]) => !(S.proto === 'old' && a.hour === 0 && a.minute === 0 && !a.enabled));
+  if (!visible.length){ box.innerHTML = '<div class="card empty">Будильников пока нет</div>'; return; }
+  visible.sort((x,y) => (x[0].hour*60+x[0].minute) - (y[0].hour*60+y[0].minute));
+  for (const [a, i] of visible){
+    const c = document.createElement('div');
+    c.className = 'card alarm' + (a.enabled ? '' : ' off');
+    c.innerHTML = `<div class="info"><div class="t">${pad(a.hour)}:${pad(a.minute)}</div>
+      <div class="d">${daysText(a)} · сила ${a.level} · ${durText(a.duration)}</div></div>
+      <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" ${a.enabled ? 'checked' : ''}><span></span></label>`;
+    c.querySelector('input').addEventListener('change', e => { a.enabled = e.target.checked; render(); pushAlarms(); });
+    c.addEventListener('click', () => openSheet(i));
+    box.appendChild(c);
+  }
+}
+
+// ---- форма редактирования ----
+let form = null;
+function buildDays(){
+  const box = $('fDays'); box.innerHTML = '';
+  DAY_NAMES.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.type = 'button';
+    b.className = form.days[i] ? 'on' : ''; b.onclick = () => { form.days[i] = !form.days[i]; buildDays(); }; box.appendChild(b); });
+}
+function buildDur(){
+  const box = $('fDur'); box.innerHTML = '';
+  const opts = DURATIONS.includes(form.duration) ? DURATIONS : [...DURATIONS, form.duration].sort((a,b)=>a-b);
+  opts.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = durText(s);
+    b.className = form.duration === s ? 'on' : ''; b.onclick = () => { form.duration = s; buildDur(); }; box.appendChild(b); });
+}
+function levelHint(){ const v = +$('fLevel').value; $('fLevelV').textContent = v;
+  $('fLevelHint').textContent = v === 0 ? '(без разряда, только вибрация)' : v <= 3 ? '(слабо)' : v <= 7 ? '(средне)' : '(сильно)'; }
+
+function openSheet(idx){
+  S.editing = idx;
+  const isNew = idx < 0;
+  if (isNew){
+    const count = S.proto === 'old' ? S.alarms.filter(a => a.enabled || a.hour || a.minute).length : S.alarms.length;
+    if (count >= S.maxAlarms){ toast(`Браслет поддерживает не больше ${S.maxAlarms} будильников`); return; }
+  }
+  const src = isNew ? { hour:7, minute:0, days:[true,true,true,true,true,false,false], level:1, duration:30, enabled:true } : S.alarms[idx];
+  form = { ...src, days: src.days.slice() };
+  $('sheetTitle').textContent = isNew ? 'Новый будильник' : 'Изменить будильник';
+  $('fTime').value = pad(form.hour) + ':' + pad(form.minute);
+  $('fLevel').min = S.proto === 'old' ? 1 : 0;
+  $('fLevel').value = form.level; levelHint();
+  $('daysField').classList.toggle('hidden', S.proto === 'old');
+  $('btnDelete').classList.toggle('hidden', isNew);
+  buildDays(); buildDur();
+  $('overlay').classList.add('show');
+}
+function closeSheet(){ $('overlay').classList.remove('show'); S.editing = -1; }
+
+function save(){
+  const [h, m] = ($('fTime').value || '07:00').split(':').map(Number);
+  const a = { ...form, hour:h, minute:m, level:+$('fLevel').value, enabled:true, empty:false };
+  if (S.editing < 0){
+    if (S.proto === 'old'){
+      const slot = S.alarms.findIndex(x => !x.enabled && !x.hour && !x.minute);
+      if (slot >= 0) S.alarms[slot] = a; else S.alarms.push(a);
+    } else S.alarms.push(a);
+  } else S.alarms[S.editing] = { ...S.alarms[S.editing], ...a };
+  closeSheet(); render(); pushAlarms();
+}
+function del(){
+  if (!confirm('Удалить этот будильник?')) return;
+  if (S.proto === 'old') S.alarms[S.editing] = OLD.empty(); else S.alarms.splice(S.editing, 1);
+  closeSheet(); render(); pushAlarms();
+}
+
+$('btnConnect').onclick = connect;
+$('btnAdd').onclick = () => openSheet(-1);
+$('btnCancel').onclick = closeSheet;
+$('btnSave').onclick = save;
+$('btnDelete').onclick = del;
+$('fLevel').oninput = levelHint;
+$('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeSheet(); });
+document.querySelectorAll('.quick .chip').forEach(b => b.onclick = () => {
+  const q = b.dataset.q; form.days = DAY_NAMES.map((_, i) => q === 'all' || (q === 'work' && i < 5)); buildDays(); });
+// ---- время ----
+let clockT;
+function fillTimeNow(){ const d = new Date();
+  $('tDate').value = d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  $('tTime').value = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+function tickClock(){ $('phoneNow').textContent = new Date().toLocaleString('ru-RU'); }
+function openTime(){ fillTimeNow(); tickClock(); clockT = setInterval(tickClock, 1000); $('timeOverlay').classList.add('show'); }
+function closeTime(){ clearInterval(clockT); $('timeOverlay').classList.remove('show'); }
+async function setTime(){
+  const [y, mo, d] = ($('tDate').value || '').split('-').map(Number);
+  const [h, mi, s = 0] = ($('tTime').value || '').split(':').map(Number);
+  if (!y || !mo || !d || isNaN(h) || isNaN(mi)){ toast('Укажите дату и время'); return; }
+  const dt = new Date(y, mo - 1, d, h, mi, s);
+  try {
+    await S.link.send(S.proto === 'm1' ? M1.time(dt) : OLD.time(dt));
+    closeTime(); toast('Время установлено: ' + dt.toLocaleString('ru-RU'));
+  } catch (e){ toast('Не удалось установить время: ' + (e.message || e)); }
+}
+$('btnTime').onclick = openTime;
+$('btnTimeNow').onclick = fillTimeNow;
+$('btnTimeCancel').onclick = closeTime;
+$('btnTimeSet').onclick = setTime;
+$('timeOverlay').addEventListener('click', e => { if (e.target.id === 'timeOverlay') closeTime(); });
+
+// ---- об устройстве ----
+function renderAbout(){
+  const i = S.info || {}, dash = '—';
+  const rows = [
+    ['Имя Bluetooth', i.name || dash],
+    ['Статус', S.link ? 'Подключено' : 'Не подключено'],
+    ['MAC-адрес', S.proto === 'old' ? 'браслет не сообщает' : (i.mac || dash), true],
+    ['Версия устройства', (S.proto === 'old' ? i.version : i.hw) || dash],
+  ];
+  if (S.proto !== 'old') rows.push(
+    ['Прошивка', i.fw || dash], ['Ресурсы (картинки)', i.gallery || dash], ['Шрифт', i.font || dash],
+    ['Заряд', i.battery != null ? i.battery + '%' : dash], ['Модель (product / project)', i.productId != null ? i.productId + ' / ' + i.projectId : dash]);
+  rows.push(['Протокол', S.proto === 'm1' ? 'M1 (новый)' : S.proto === 'old' ? 'старый' : dash]);
+  $('aboutList').innerHTML = rows.map(([k, v, mono]) =>
+    `<div class="kv"><span>${k}</span><b class="${mono ? 'mono' : ''}">${String(v).replace(/[<>&]/g, '')}</b></div>`).join('');
+}
+async function refreshAbout(){ try { await S.link.send(S.proto === 'm1' ? M1.deviceInfo() : OLD.info()); } catch (e){ toast('Ошибка: ' + (e.message || e)); } }
+$('btnAbout').onclick = () => { renderAbout(); $('aboutOverlay').classList.add('show'); refreshAbout(); };
+$('btnAboutRefresh').onclick = refreshAbout;
+$('btnAboutClose').onclick = () => $('aboutOverlay').classList.remove('show');
+$('aboutOverlay').addEventListener('click', e => { if (e.target.id === 'aboutOverlay') $('aboutOverlay').classList.remove('show'); });
+if (!navigator.bluetooth && !new URLSearchParams(location.search).has('demo')) $('noBle').classList.remove('hidden');
+render();
+</script>
+</body>
+</html>
